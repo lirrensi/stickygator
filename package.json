@@ -8,7 +8,7 @@
         "build": "pnpm -C web build",
         "build:browser": "pnpm -C web build-browser",
         "build:desktop": "pnpm -C web build && desktop\\build.bat",
-        "build:desktop:webview": "pnpm -C web build && cd desktop && go build -tags webview -ldflags \"-H windowsgui\" -o stickygator.exe",
+        "build:desktop:browser": "pnpm -C web build && cd desktop && go build -tags \"browser\" -ldflags \"-H windowsgui\" -o stickygator.exe",
         "clean": "git clean -fdx web/dist desktop/dist desktop/*.exe"
     },
     "devDependencies": {}

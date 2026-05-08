@@ -1,4 +1,4 @@
-//go:build webview
+//go:build !browser
 
 package main
 
