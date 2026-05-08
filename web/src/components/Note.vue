@@ -388,34 +388,43 @@ function handleDeleteRequest(event: any) {
     }
 }
 
-// note when clicked once = activated
-// clicked again => started editing
-// so double click would be starting editing it;
+// Named handlers so we can clean them up in onBeforeUnmount
+function onCanvasClickEmpty() {
+    isEditing.value = false;
+}
+function onNoteActivate(data: any) {
+    if (data.note_id !== note.value.note_id) {
+        isEditing.value = false;
+    }
+}
+function onNoteVisibility(data: any) {
+    // Compare as strings — Snowflake IDs exceed Number.MAX_SAFE_INTEGER,
+    // so Number conversion would lose precision and break strict equality.
+    if (data.includes(String(note.value.note_id))) {
+        isVisible.value = true;
+    }
+}
+
+// jQuery UI helpers — we stash references to destroy them on unmount
+let jqElem: any = null;
+
 onBeforeUnmount(() => {
-    // document.removeEventListener("keydown", handleDeleteRequest);
+    // Remove event bus listeners
+    eventBus.off("ev/canvas/clickEmptySpace", onCanvasClickEmpty);
+    eventBus.off("ev/note/noteActivate", onNoteActivate);
+    eventBus.off("ev/note/visibility", onNoteVisibility);
+
+    // Destroy jQuery UI instances to prevent zombie widgets
+    if (jqElem) {
+        try { jqElem.resizable("destroy"); } catch {}
+        try { jqElem.draggable("destroy"); } catch {}
+        jqElem.off("dblclick");
+    }
 });
 onMounted(() => {
-    eventBus.on("ev/canvas/clickEmptySpace", event => {
-        console.log("canvas/clickEmptySpace => ", note);
-        // isActivated.value = false;
-        isEditing.value = false;
-    });
-    eventBus.on("ev/note/noteActivate", (data: any) => {
-        if (data.note_id !== note.value.note_id) {
-            // isActivated.value = false;
-            isEditing.value = false;
-        }
-    });
-
-    eventBus.on("ev/note/visibility", (data: any) => {
-        console.log("note visibility event => ", data);
-        const visibleNotes = data;
-        if (visibleNotes.includes(note.value.note_id)) {
-            isVisible.value = true;
-        }
-    });
-
-    // document.addEventListener("keydown", handleDeleteRequest);
+    eventBus.on("ev/canvas/clickEmptySpace", onCanvasClickEmpty);
+    eventBus.on("ev/note/noteActivate", onNoteActivate);
+    eventBus.on("ev/note/visibility", onNoteVisibility);
 
     function enableNoteResizable(elem) {
         elem.resizable({
@@ -460,17 +469,17 @@ onMounted(() => {
 
     // only do resizer options when in board mode
     $(function () {
-        const elem: any = $(`#${noteId}`);
+        jqElem = $(`#${noteId}`);
         const canvas: any = $(`.canvas`);
         // allow resize even in grid mode
         if (store.display === "board") {
             // else set movable options
-            enableNoteResizable(elem);
+            enableNoteResizable(jqElem);
         }
-        enableNoteDraggable(elem, canvas, store.display === "grid");
+        enableNoteDraggable(jqElem, canvas, store.display === "grid");
 
         // focus on conteneditabel element on double click
-        elem.on("dblclick", function () {
+        jqElem.on("dblclick", function () {
             // Code to execute when the element is double-clicked
             $(`#${noteId} .ql-editor`).focus();
         });

@@ -23,6 +23,9 @@ export function stateToXml(state: StoreState): string {
         storageMode: state.appSettings.storageMode ?? "indexedDB",
         storageModeFilePath: state.appSettings.storageModeFilePath ?? "",
     };
+    if (state.appSettings.tutorialSeen) {
+        settingsMap.tutorialSeen = "true";
+    }
     for (const [key, value] of Object.entries(settingsMap)) {
         const el = doc.createElement(key);
         el.textContent = value;
@@ -116,6 +119,7 @@ export function xmlToState(xmlText: string): StoreState {
         fontSize: Number(getText(settingsEl, "fontSize")) || 16,
         storageMode: (getText(settingsEl, "storageMode") as "indexedDB" | "jsonFile") || "indexedDB",
         storageModeFilePath: getText(settingsEl, "storageModeFilePath") || "",
+        tutorialSeen: getText(settingsEl, "tutorialSeen") === "true" || undefined,
     };
 
     const tabs: TabList = {};

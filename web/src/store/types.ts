@@ -31,6 +31,7 @@ export interface AppSettings {
     fontSize: number;
     storageMode: "indexedDB" | "jsonFile";
     storageModeFilePath: string;
+    tutorialSeen?: boolean;
 }
 
 export interface Grid {

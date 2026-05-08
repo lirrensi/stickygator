@@ -36,16 +36,20 @@ import { eventBus, noteStore } from "../store/store";
 
 import { tt } from "../i18n";
 
+const store = noteStore();
 const tutorialModalOpen = ref(false);
 function tutorialModalControl(open = true) {
     tutorialModalOpen.value = open;
-    localStorage.setItem("sticky-board-tutorial", "true");
+    if (!open) {
+        // Persisted to XML via the store's auto-save (see storeInit $subscribe)
+        store.appSettings.tutorialSeen = true;
+    }
 }
 onMounted(() => {
     eventBus.on("ev/tutorial/activate", (data: any) => {
         tutorialModalControl(true);
     });
-    if (!localStorage.getItem("sticky-board-tutorial")) {
+    if (!store.appSettings.tutorialSeen) {
         setTimeout(() => {
             tutorialModalControl(true);
         }, 500);

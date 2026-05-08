@@ -6,6 +6,7 @@
     "scripts": {
         "dev": "vite",
         "build": "vue-tsc && vite build",
+        "build-desktop": "vue-tsc && vite build --mode desktop",
         "build-browser": "vue-tsc && vite build --mode browser",
         "preview": "vite preview",
         "test:e2e": "cypress run",

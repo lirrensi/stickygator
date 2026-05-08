@@ -24,8 +24,8 @@ func main() {
 		WindowWidth:     1400,
 		WindowHeight:    900,
 		WindowResizable: true,
-		WindowDebug:     false,
-		EnableScripts:   false,
+		WindowDebug:     true, // Enable DevTools (F12) for debugging
+		EnableScripts:   true,
 		EnableShell:     false,
 		Assets:          distAssets,
 	}); err != nil {

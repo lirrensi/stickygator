@@ -38,6 +38,12 @@ desktop/*.exe
 desktop/*.syso
 desktop/winres/
 
+# Runtime data files (auto-created by Luminka)
+stickygator.xml
+stickygator.lock
+desktop/stickygator.xml
+desktop/stickygator.lock
+
 legacy/
 server/
 _stash/

@@ -72,8 +72,10 @@ export const noteStore = defineStore("noteStore", {
         currentTab(state) {
             return state.tabs[state.currentTabIndex] || {};
         },
-        currentNotesList(state: any): StickyNote[] {
-            return state.getCurrentNotesList(state.currentTabIndex, false);
+        currentNotesList(): StickyNote[] {
+            // Pinia Options API: this includes actions at runtime even though TS getter types don't know it
+            const self = this as unknown as { getCurrentNotesList(tab_id: string | number, withSearchOnly?: boolean): StickyNote[]; currentTabIndex: string | number };
+            return self.getCurrentNotesList(self.currentTabIndex, false);
         },
     },
     actions: {
@@ -421,6 +423,14 @@ export async function storeInit() {
         },
         { detached: true },
     );
+
+    // Flush the debounced save before the window closes so we don't lose
+    // the last second of changes (especially important for IndexedDB where
+    // the browser will flush pending transactions on tab close).
+    window.addEventListener("beforeunload", () => {
+        clearTimeout(dbSaveDelay);
+        store.onSave(store); // fire-and-forget — don't block the unload
+    });
 
     window.addEventListener("resize", () => {
         store.calculateGrid();

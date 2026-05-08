@@ -74,19 +74,13 @@
         @dblclick="doubleClickEmptySpace($event)"
     >
         <!-- display when in board mode -->
-        <!-- @ts-ignore -->
-        <Note
-            v-if="store.display === 'board'"
-            v-for="note in store.currentNotesList"
-            :key="note.note_id"
-            :note="note.note_id"
-        />
-        <!-- <div
-            v-if="store.display === 'board'"
-            id="droppable-delete"
-        >
-            <ion-icon :icon="trashOutline"></ion-icon>
-        </div> -->
+        <template v-if="store.display === 'board'">
+            <Note
+                v-for="note in store.currentNotesList"
+                :key="note.note_id"
+                :note="note.note_id"
+            />
+        </template>
         <!-- dipplay when in grid mode -->
         <div
             v-if="store.display === 'grid'"
@@ -195,30 +189,34 @@ watch([currentViewMode, currentTab, searchMatchesKey], () => {
 
 const globalObserver = new IntersectionObserver(
     entries => {
-        const visibleNotes = entries.map((entry: any) => Number(entry.target?.dataset.noteId) || 0);
+        // Keep note IDs as strings — Snowflake IDs exceed Number.MAX_SAFE_INTEGER.
+        // Converting to Number would lose precision and break strict-equality checks.
+        const visibleNotes = entries
+            .map((entry: any) => entry.target?.dataset.noteId)
+            .filter(Boolean) as string[];
         const notesSet = new Set(visibleNotes);
         eventBus.emit("ev/note/visibility", [...notesSet]);
     },
     {
-        root: canvasRef.value,
-        rootMargin: "50px", // Load slightly before visible
+        root: null, // Use viewport — canvasRef.value is null at module scope
+        rootMargin: "50px",
     },
 );
-watch(
-    () => store.currentNotesList,
-    () => {
-        // Clear previous observations
-        globalObserver.disconnect();
 
-        // Observe all current notes
+// Re-observe notes whenever the list or display mode changes.
+// `immediate: true` ensures notes are observed on initial render.
+watch(
+    () => [store.currentNotesList, store.display],
+    () => {
+        globalObserver.disconnect();
         nextTick(() => {
             document.querySelectorAll("[data-note-id]").forEach(noteEl => {
                 globalObserver.observe(noteEl);
             });
         });
-
         updateVirtualScroll();
     },
+    { immediate: true },
 );
 
 function updateVirtualScroll() {

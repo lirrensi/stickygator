@@ -20,10 +20,18 @@ export class LuminkaFileAdapter implements StorageAdapter {
             }
             return xmlToState(text);
         } catch (error) {
-            // If file does not exist yet, return null so defaults are created
-            if (error instanceof Error && (error.message.includes("not found") || error.message.includes("no such file"))) {
-                return null;
+            // First-run: the XML file doesn't exist yet. Return null so defaults are created.
+            // The error message varies by OS — check common patterns from Go's os.ReadFile:
+            //   Windows: "cannot find the file specified"
+            //   Linux/macOS: "no such file or directory"
+            //   Generic: "not found"
+            if (error instanceof Error) {
+                const msg = error.message.toLowerCase();
+                if (/cannot find|no such file|not found|does not exist/i.test(msg)) {
+                    return null;
+                }
             }
+            // Unexpected error (e.g. WebSocket died) — rethrow so caller falls back to IndexedDB
             throw error;
         }
     }

@@ -62,6 +62,9 @@ export default ({ mode }) =>
     defineConfig({
         base: mode === "browser" ? "/stickygator/" : "./",
         plugins: createPlugins(mode),
+        define: {
+            __LUMINKA__: mode === "desktop",
+        },
         resolve: {
             alias: {
                 "@": path.resolve(__dirname, "./src"),
