@@ -2,8 +2,9 @@ import { Pinia, defineStore } from "pinia";
 import { v4 as uuid } from "uuid";
 import { Snowflake } from "@theinternetfolks/snowflake";
 import mitt from "mitt";
-import localforage from "localforage";
 import Fuse from "fuse.js";
+import { createStorageAdapter, getStorageAdapter } from "@/storage";
+import { StorageAdapter } from "@/storage/types";
 import { memoize } from "lodash";
 import { timestampToZIndex } from "../util/math";
 
@@ -12,48 +13,9 @@ import { tt, getAllLocales, switchLocale } from "../i18n";
 import Quill from "quill";
 import { isPlatform } from "@ionic/vue";
 import { noteRandomColor } from "../util/ui";
+import type { TabList, Tab, StickyNote, AppSettings, Grid, DisplayNotes } from "./types";
 
-export interface TabList {
-    [key: string]: Tab;
-}
-export interface Tab {
-    tab_id: string | number;
-    name: string;
-    order: number;
-
-    notesAmount?: number;
-    // notes: { [key: string]: StickyNote };
-}
-export interface StickyNote {
-    note_id: string | number; // uuid => later snowflake
-    tab_id: string | number;
-    x: number; // from topleft 0 => xxx
-    y: number; // from topleft 0 => xxx
-    scrollY?: number; // scroll of inner quill position
-    width: number;
-    height: number;
-    color: string;
-    created_at?: number;
-    modified_at: number; //js ms timestamp
-    content: string;
-    pinned?: boolean; // will be always on top...
-    order?: number;
-}
-export type DisplayNotes = "board" | "grid";
-
-export interface AppSettings {
-    language: string;
-    darkTheme: boolean;
-    displayTabs: "top" | "sidebar";
-    fontSize: number;
-    storageMode: "indexedDB" | "jsonFile";
-    storageModeFilePath: string;
-}
-
-export interface Grid {
-    cols: number;
-    width: number;
-}
+export type { TabList, Tab, StickyNote, AppSettings, Grid, DisplayNotes };
 
 export const eventBus = mitt();
 
@@ -134,13 +96,13 @@ export const noteStore = defineStore("noteStore", {
             };
         },
         async restoreFromLocal() {
-            const store: string | null = await localforage.getItem("store");
+            const adapter: StorageAdapter = await createStorageAdapter();
+            const store = await adapter.load();
             if (store) {
-                const { tabs, notes, currentTabIndex, appSettings } = JSON.parse(store);
-                this.tabs = tabs || {};
-                this.notes = notes || {};
-                this.appSettings = appSettings || {};
-                this.selectTab(currentTabIndex);
+                this.tabs = store.tabs || {};
+                this.notes = store.notes || {};
+                this.appSettings = store.appSettings || {};
+                this.selectTab(store.currentTabIndex);
             } else {
                 // create def tabs if not exist;
                 // defaultTabName
@@ -157,20 +119,19 @@ export const noteStore = defineStore("noteStore", {
                 this.appSettings.darkTheme = false;
                 this.appSettings.displayTabs = "top";
                 this.appSettings.fontSize = 16;
-                this.onSave(this);
+                await this.onSave(this);
             }
         },
         async onSave(state: any) {
             console.log("onSave", state);
-            localforage.setItem(
-                "store",
-                JSON.stringify({
-                    tabs: state.tabs,
-                    notes: state.notes,
-                    currentTabIndex: state.currentTabIndex,
-                    appSettings: state.appSettings,
-                }),
-            );
+            const adapter = getStorageAdapter();
+            if (!adapter) return;
+            await adapter.save({
+                tabs: state.tabs,
+                notes: state.notes,
+                currentTabIndex: state.currentTabIndex,
+                appSettings: state.appSettings,
+            });
         },
         exportToJson() {
             return JSON.stringify({
@@ -393,8 +354,24 @@ export const noteStore = defineStore("noteStore", {
         saveAppSettings(appSettings: AppSettings) {
             this.appSettings = appSettings;
         },
+        setupExternalWatch() {
+            const adapter = getStorageAdapter();
+            if (adapter?.watch) {
+                adapter.watch((state) => {
+                    this.$patch({
+                        tabs: state.tabs,
+                        notes: state.notes,
+                        currentTabIndex: state.currentTabIndex,
+                        appSettings: state.appSettings,
+                    });
+                });
+            }
+        },
         async dropDatabase() {
-            return await localforage.clear();
+            const adapter = getStorageAdapter();
+            if (adapter?.clear) {
+                await adapter.clear();
+            }
         },
         getCurrentNotesList(tab_id, withSearchOnly = false): StickyNote[] {
             const state = this;
@@ -432,6 +409,7 @@ export const noteStore = defineStore("noteStore", {
 export async function storeInit() {
     const store = noteStore();
     await store.init();
+    store.setupExternalWatch();
 
     let dbSaveDelay: any = null;
     store.$subscribe(

@@ -25,13 +25,20 @@ npm-debug.log*
 /.vscode/*
 !/.vscode/extensions.json
 /coverage
-/dist
-/node_modules
+
+# Ignore dist and node_modules at any level
+dist/
+node_modules/
 /platforms
 /plugins
 /www
 
+# Desktop build artifacts
+desktop/*.exe
+desktop/*.syso
+desktop/winres/
 
+legacy/
 server/
 _stash/
 
